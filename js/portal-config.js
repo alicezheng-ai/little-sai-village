@@ -1,5 +1,4 @@
 // Public configuration. Never include private family records or secret tokens here.
 window.SAI_PORTAL = {
-  // Paste the restricted Google Site published URL (or authenticated Apps Script /exec URL).
-  url: ""
+  url: "https://script.google.com/macros/s/AKfycbx1UJgvskOasDkpz2BAbDvGa0NgzSCM1qYCy2ux3ZkvLQG_AcmvMFHylVP0FP4Kw8yByw/exec"
 };
