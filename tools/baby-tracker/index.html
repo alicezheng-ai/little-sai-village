@@ -185,6 +185,7 @@
 <nav class="site-nav">
   <a href="../../index.html" class="site-nav__mark">Baby is Figureoutable <span>&amp; His Village of Love</span></a>
   <ul class="site-nav__links">
+    <li><button id="langBtn" type="button" class="btn" style="padding:2px 10px;"></button></li>
     <li><a href="../../events.html">Events</a></li>
     <li><a href="../../videos.html">Videos</a></li>
     <li><a href="../../wishes.html">Wishes</a></li>
@@ -206,7 +207,6 @@
     <div class="row" id="rowBottle"></div>
     <div class="row" id="rowDiaper"></div>
     <div class="row" id="rowBath"></div>
-    <div class="row" id="rowMedicine"></div>
     <div class="row" id="rowGrowth"></div>
   </div>
 
@@ -216,16 +216,6 @@
       <button class="tab-btn" data-range="24h" style="flex:1; background:none; border:none; padding:12px; font-weight:600; cursor:pointer;">Last 24h</button>
     </div>
     <div class="summary-body" id="summaryBody"></div>
-  </div>
-
-  <div class="card" id="growthCard" style="margin-bottom: 24px;">
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-      <h3 style="margin:0;">Growth</h3>
-      <div class="chip-group" id="chartSystemToggle"></div>
-    </div>
-    <div class="chip-group" id="chartMetricTabs" style="margin-bottom:8px;"></div>
-    <div id="growthChartWrap" style="color: var(--ink, #332a24);"></div>
-    <div id="growthLatest" style="font-size:0.85rem; opacity:0.8; margin-top:8px;"></div>
   </div>
 
   <h3 style="margin-bottom: 12px;">Recent</h3>
@@ -502,7 +492,7 @@
     var pts = [];
     entries.forEach(function(e){ var p = entryToGrowthPoint(e); if (p) pts.push(p); });
     setGrowthCache(applyPendingToGrowth(pts));
-    renderGrowthChart();
+   
     renderGrowthRow();
   }
 
@@ -570,7 +560,7 @@
 
   function bathHintHtml(){
     var last = lastOf('Bath');
-    return last ? 'Last bath ' + formatRelative(last.epoch) : 'Tap to log';
+    return last ? 'Last bath ' + shortDate(last.epoch) : 'Tap to log';
   }
 
   function tickHints(){
@@ -705,81 +695,7 @@
     });
     setUnitPrefs({ weight: normUnit(d.weightUnit) || 'LB', height: normUnit(d.heightUnit) || 'IN', temp: normUnit(d.tempUnit) || 'F' });
     editing = null;
-    renderRows(); renderRecent(); renderGrowthChart();
-  }
-
-  // ---------- Growth chart (inline SVG, no external library) ----------
-  var METRIC_LABEL = { weight: 'Weight', height: 'Height', temp: 'Temp' };
-
-  function renderGrowthChart(){
-    var tabs = document.getElementById('chartMetricTabs');
-    var sysEl = document.getElementById('chartSystemToggle');
-    var wrap = document.getElementById('growthChartWrap');
-    var latest = document.getElementById('growthLatest');
-    if (!tabs || !sysEl || !wrap || !latest) return;
-
-    tabs.innerHTML = ['weight', 'height', 'temp'].map(function(m){
-      return '<button class="chip-btn' + (chartPrefs.metric === m ? ' active' : '') + '" data-chart-metric="' + m + '">' + METRIC_LABEL[m] + '</button>';
-    }).join('');
-    sysEl.innerHTML = [['imperial', 'lbs / in'], ['metric', 'kg / cm']].map(function(s){
-      return '<button class="chip-btn' + (chartPrefs.system === s[0] ? ' active' : '') + '" data-chart-system="' + s[0] + '">' + s[1] + '</button>';
-    }).join('');
-
-    var metric = chartPrefs.metric, system = chartPrefs.system;
-    var unit = UNIT_LABEL[chartTarget(metric, system)];
-    var pts = growthSeries(metric, system);
-    if (!pts.length){
-      wrap.innerHTML = '<div style="padding:28px 8px; text-align:center; opacity:0.7; font-size:0.9rem;">No ' + METRIC_LABEL[metric].toLowerCase() + ' entries yet.</div>';
-      latest.textContent = '';
-      return;
-    }
-
-    var W = 340, H = 210, padL = 40, padR = 14, padT = 14, padB = 26;
-    var minX = pts[0].epoch, maxX = pts[pts.length - 1].epoch;
-    if (minX === maxX){ minX -= 3 * 86400000; maxX += 3 * 86400000; }
-    var vals = pts.map(function(p){ return p.v; });
-    var minV = Math.min.apply(null, vals), maxV = Math.max.apply(null, vals);
-    var span = maxV - minV;
-    if (span < 0.0001) span = Math.max(1, Math.abs(maxV) * 0.1);
-    var lo = minV - span * 0.25, hi = maxV + span * 0.25;
-    function X(t){ return padL + (t - minX) / (maxX - minX) * (W - padL - padR); }
-    function Y(v){ return padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB); }
-
-    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%; height:auto; display:block;" role="img" aria-label="' + METRIC_LABEL[metric] + ' over time">';
-    for (var i = 0; i <= 3; i++){
-      var gv = lo + (hi - lo) * i / 3, gy = Y(gv);
-      svg += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '" stroke="currentColor" stroke-opacity="0.12"/>';
-      svg += '<text x="' + (padL - 6) + '" y="' + (gy + 3).toFixed(1) + '" text-anchor="end" font-size="10" fill="currentColor" fill-opacity="0.6">' + fmtVal(gv) + '</text>';
-    }
-    if (pts.length > 1){
-      svg += '<polyline fill="none" style="stroke:var(--rose-deep,#a35252)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="' +
-        pts.map(function(p){ return X(p.epoch).toFixed(1) + ',' + Y(p.v).toFixed(1); }).join(' ') + '"/>';
-    }
-    pts.forEach(function(p, idx){
-      var cx = X(p.epoch), cy = Y(p.v);
-      svg += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="3.5" style="fill:var(--rose-deep,#a35252)"/>';
-      if (pts.length <= 8 || idx === pts.length - 1){
-        svg += '<text x="' + cx.toFixed(1) + '" y="' + (cy - 9).toFixed(1) + '" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity="0.85">' + fmtVal(p.v) + '</text>';
-      }
-    });
-    var yBase = H - 8;
-    if (pts.length === 1){
-      svg += '<text x="' + X(pts[0].epoch).toFixed(1) + '" y="' + yBase + '" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity="0.6">' + shortDate(pts[0].epoch) + '</text>';
-    } else {
-      svg += '<text x="' + padL + '" y="' + yBase + '" text-anchor="start" font-size="10" fill="currentColor" fill-opacity="0.6">' + shortDate(pts[0].epoch) + '</text>';
-      svg += '<text x="' + (W - padR) + '" y="' + yBase + '" text-anchor="end" font-size="10" fill="currentColor" fill-opacity="0.6">' + shortDate(pts[pts.length - 1].epoch) + '</text>';
-    }
-    svg += '</svg>';
-    wrap.innerHTML = svg;
-
-    var last = pts[pts.length - 1];
-    var text = 'Latest: ' + fmtVal(last.v) + ' ' + unit + ' \u00b7 ' + shortDate(last.epoch);
-    if (pts.length > 1){
-      var prev = pts[pts.length - 2];
-      var diff = last.v - prev.v;
-      text += ' (' + (diff >= 0 ? '+' : '\u2212') + fmtVal(Math.abs(diff)) + ' since ' + shortDate(prev.epoch) + ')';
-    }
-    latest.textContent = text;
+    renderRows(); renderRecent();
   }
 
   // ---------- Networking ----------
@@ -843,7 +759,7 @@
   }
 
   // ---------- Rendering: rows ----------
-  function renderRows(){ renderSleepRow(); renderFeedRow(); renderBottleRow(); renderDiaperRow(); renderBathRow(); renderMedicineRow(); renderGrowthRow(); }
+  function renderRows(){ renderSleepRow(); renderFeedRow(); renderBottleRow(); renderDiaperRow(); renderBathRow(); renderGrowthRow(); }
 
   function formTag(d){
     if (d.mode === 'edit') return '<span class="tag-badge">edit</span>';
@@ -1009,9 +925,8 @@
         '<div class="row-label" style="font-weight:600;">Bottlefeed ' + (d.mode==='edit' ? formTag(d) : '') + '</div>' +
         '<div class="form-group"><label>Time</label><input type="datetime-local" class="form-control" value="' + toLocalInputValue(d.startMs) + '" data-edit="startMs"></div>' +
         attrGroup('Milk Type','milkType',['Breast Milk','Formula'], d) +
-        '<div class="form-row-2col">' +
+        '<div>' +
           '<div class="form-group"><label>Amount (oz)</label><input type="number" step="0.5" min="0" inputmode="decimal" class="form-control" value="' + (d.amountOz||'') + '" data-edit="amountOz"></div>' +
-          '<div class="form-group"><label>Amount (ml)</label><input type="number" step="5" min="0" inputmode="numeric" class="form-control" value="' + (d.amountMl||'') + '" data-edit="amountMl"></div>' +
         '</div>' +
         '<div class="form-group"><label>Note</label><input type="text" class="form-control" placeholder="optional" value="' + escapeHtml(d.note||'') + '" data-edit="note"></div>' +
         formActions(d.mode, 'Log', !d.milkType) +
@@ -1049,7 +964,6 @@
     if (d.type === 'Bottlefeed') return renderBottleForm(d);
     if (d.type === 'Diaper') return renderDiaperForm(d);
     if (d.type === 'Bath') return renderBathForm(d);
-    if (d.type === 'Medicine') return renderMedicineForm(d);
     if (d.type === 'GrowthTemp' || d.type === 'Growth' || d.type === 'Temperature') return renderGrowthTempForm(d);
     return '';
   }
@@ -1072,7 +986,7 @@
     return (
       '<div class="form-card">' +
         '<div class="row-label" style="font-weight:600;">Bath ' + (d.mode==='edit' ? formTag(d) : '') + '</div>' +
-        '<div class="form-group"><label>Time</label><input type="datetime-local" class="form-control" value="' + toLocalInputValue(d.startMs) + '" data-edit="startMs"></div>' +
+        '<div class="form-group"><label>Date</label><input type="date" class="form-control" value="' + (d.dateStr || toDateInputValue(d.startMs)) + '" data-edit="dateStr"></div>' +
         '<div class="form-group"><label>Note</label><input type="text" class="form-control" placeholder="optional" value="' + escapeHtml(d.note||'') + '" data-edit="note"></div>' +
         formActions(d.mode) +
       '</div>'
@@ -1093,106 +1007,12 @@
       '<button class="btn" data-action="open-new" data-type="Bath">\uFF0B Log</button>';
   }
 
-  // ---------- Medicine ----------
-  function getCurrentMed(){ try { return JSON.parse(localStorage.getItem('jujube_current_med')) || null; } catch(e){ return null; } }
-  function setCurrentMed(m){ localStorage.setItem('jujube_current_med', JSON.stringify(m)); }
-
-  function getLastDose(){
-    var cache = getCache();
-    for (var i=0;i<cache.length;i++){
-      if (cache[i]['Type'] === 'Medical' && cache[i]['[Medical] Medication']){
-        return Number(cache[i]['Start Date/time (Epoch)']) || Date.parse(cache[i]['Start Date/time']);
-      }
-    }
-    return null;
-  }
-
-  function doseStatusText(med, lastDoseMs){
-    if (!lastDoseMs) return 'No doses logged yet';
-    var nextDue = lastDoseMs + med.intervalHours*3600000;
-    var diff = nextDue - Date.now();
-    if (diff <= 0) return 'Due now' + (Math.abs(diff) > 60000 ? ' \u00b7 overdue ' + formatDuration(Math.abs(diff)/1000) : '');
-    return 'Next dose in ' + formatDuration(diff/1000);
-  }
-
-  function renderMedConfigForm(d){
-    return (
-      '<div class="form-card">' +
-        '<div class="row-label" style="font-weight:600;">Medicine Setup</div>' +
-        '<div class="form-group"><label>Medication</label><input type="text" class="form-control" placeholder="e.g. Tylenol" value="' + escapeHtml(d.name||'') + '" data-edit="name"></div>' +
-        '<div class="form-group"><label>Every (hours)</label><input type="number" min="1" inputmode="numeric" class="form-control" value="' + d.intervalHours + '" data-edit="intervalHours"></div>' +
-        '<div class="actions-bar" style="justify-content:flex-end;">' +
-          '<div class="actions-right">' +
-            '<button class="btn" data-action="cancel-edit">Cancel</button>' +
-            '<button class="btn btn--primary" data-action="save-med-config">Save</button>' +
-          '</div>' +
-        '</div>' +
-      '</div>'
-    );
-  }
-
-  function renderMedicineForm(d){
-    var med = getCurrentMed();
-    var medName = (d.mode === 'edit') ? d.medName : (med ? med.name : '');
-    return (
-      '<div class="form-card">' +
-        '<div class="row-label" style="font-weight:600;">Medicine ' + formTag(d) + '</div>' +
-        '<div class="row-hint" style="font-size:0.85rem; opacity:0.8;">' + escapeHtml(medName || 'No medication set') + '</div>' +
-        '<div class="form-group"><label>Time</label><input type="datetime-local" class="form-control" value="' + toLocalInputValue(d.startMs) + '" data-edit="startMs"></div>' +
-        '<div class="form-group"><label>Note</label><input type="text" class="form-control" placeholder="optional" value="' + escapeHtml(d.note||'') + '" data-edit="note"></div>' +
-        formActions(d.mode) +
-      '</div>'
-    );
-  }
-
-  function renderMedicineRow(){
-    var el = document.getElementById('rowMedicine');
-    var med = getCurrentMed();
-
-    if (editing && editing.type === 'Medicine' && editing.mode === 'config'){
-      el.className = 'row row-active';
-      el.innerHTML = renderMedConfigForm(editing);
-      return;
-    }
-    if (editing && editing.mode === 'new' && editing.type === 'Medicine'){
-      el.className = 'row row-active';
-      el.innerHTML = renderMedicineForm(editing);
-      return;
-    }
-
-    el.className = 'row';
-    el.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--paper-line, #e3d9c4);';
-    if (!med || !med.name){
-      el.innerHTML =
-        '<div><div class="row-label" style="font-weight:600;">Medicine</div><div class="row-hint" style="font-size:0.85rem; opacity:0.7;">Set up a medication to track doses</div></div>' +
-        '<button class="btn" style="font-size:0.8rem; border:none; background:none; text-decoration:underline;" data-action="open-med-config">set up</button>';
-      return;
-    }
-
-    el.innerHTML =
-      '<div><div class="row-label" style="font-weight:600;">Medicine</div>' +
-        '<div class="row-hint" style="font-size:0.85rem; opacity:0.7;">' + escapeHtml(med.name) + ', every ' + med.intervalHours + 'h</div>' +
-        '<div class="row-hint" id="doseStatusText" style="font-size:0.85rem; opacity:0.8;">' + doseStatusText(med, getLastDose()) + '</div>' +
-      '</div>' +
-      '<div class="row-actions-col" style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">' +
-        '<button class="btn btn--primary" data-action="open-new" data-type="Medicine">Log dose</button>' +
-        '<button class="btn" style="font-size:0.8rem; border:none; background:none; text-decoration:underline;" data-action="open-med-config">change</button>' +
-      '</div>';
-  }
-
-  function saveMedConfig(){
-    if (!editing || editing.mode !== 'config') return;
-    setCurrentMed({ name: editing.name || '', intervalHours: Number(editing.intervalHours) || 6 });
-    editing = null;
-    renderRows();
-  }
-
   // ---------- Rendering: recent ----------
   function renderRecent(){
     var cache = getCache();
     var panel = document.getElementById('recentPanel');
     if (cache.length === 0){ panel.innerHTML = '<div style="padding:16px; text-align:center; opacity:0.7;">Nothing logged yet.</div>'; return; }
-    panel.innerHTML = cache.slice(0, 25).map(entryRowHtml).join('');
+    panel.innerHTML = cache.filter(function(e){ return !(e['Type'] === 'Medical' && e['[Medical] Medication']); }).slice(0, 25).map(entryRowHtml).join('');
   }
 
   function entryRowHtml(e){
@@ -1251,7 +1071,7 @@
       (detail ? '<div class="entry-detail" style="font-size:0.85rem; opacity:0.7;">' + escapeHtml(detail) + '</div>' : '') +
       '</div></div>' +
       '<div class="entry-right" style="display:flex; flex-direction:column; align-items:flex-end; gap:2px;">' +
-        '<div class="entry-time" style="font-size:0.8rem; opacity:0.8;">' + formatRelative(displayTimeMs) + '</div>' +
+        '<div class="entry-time" style="font-size:0.8rem; opacity:0.8;">' + (text === 'Bath' ? shortDate(displayTimeMs) : formatRelative(displayTimeMs)) + '</div>' +
         '<button class="btn" style="font-size:0.75rem; color:var(--coral, #c97a52); border:none; background:none; padding:0;" data-action="quick-delete" data-key="' + key + '">delete</button>' +
       '</div>' +
     '</div>';
@@ -1268,7 +1088,7 @@
     var el = document.getElementById('summaryBody');
     var bathCount = (summary && summary.bath) ? summary.bath.count : 0;
     var medCount = (summary && summary.medical) ? summary.medical.count : 0;
-    if (!summary || (summary.sleep.count===0 && summary.breastfeed.count===0 && summary.diaper.count===0 && bathCount===0 && medCount===0)){
+    if (!summary || (summary.sleep.count===0 && summary.breastfeed.count===0 && summary.diaper.count===0 && bathCount===0)){
       el.innerHTML = '<div style="padding:16px; text-align:center; opacity:0.7;">Nothing logged in this window yet.</div>';
       return;
     }
@@ -1278,7 +1098,6 @@
       formatDuration(summary.breastfeed.totalSeconds) + ' total \u00b7 L ' + formatDuration(summary.breastfeed.leftSeconds) + ' \u00b7 R ' + formatDuration(summary.breastfeed.rightSeconds)));
     if (summary.diaper.count>0) rows.push(summaryLine('Diaper', summary.diaper.count, summary.diaper.wet + ' wet \u00b7 ' + summary.diaper.dirty + ' dirty'));
     if (bathCount>0) rows.push(summaryLine('Bath', bathCount, ''));
-    if (medCount>0) rows.push(summaryLine('Medicine', medCount, ''));
     el.innerHTML = rows.join('');
   }
 
@@ -1491,6 +1310,7 @@
       if (!hasGrowthValue(editing)) return;
       editing.startMs = growthStartMs(editing);
     }
+    if (editing.type === 'Bath') editing.startMs = growthStartMs(editing);
     if (editing.type === 'Sleep' && editing.ongoing) {
       var startMs = editing.startMs;
       editing = null;
@@ -1513,18 +1333,18 @@
     queueOp(payload);
     growthCacheUpsert(payload);
     editing = null;
-    renderRows(); renderRecent(); fetchSummary(); renderGrowthChart();
+    renderRows(); renderRecent(); fetchSummary();
   }
 
   function deleteEntry(){
     if (!editing || editing.mode !== 'edit') return;
-    if (!confirm('Delete this entry?')) return;
+    if (!ask('Delete this entry?')) return;
     var key = editing.activityKey;
     queueOp({ _op: 'delete', _activityKey: key });
     removeCacheEntry(key);
     growthCacheRemove(key);
     editing = null;
-    renderRows(); renderRecent(); fetchSummary(); renderGrowthChart();
+    renderRows(); renderRecent(); fetchSummary();
   }
 
   // ---------- Ticking ----------
@@ -1544,20 +1364,8 @@
     }
   }
 
-  function tickMed(){
-    if (editing && editing.type === 'Medicine') return;
-    var med = getCurrentMed();
-    if (!med || !med.name) return;
-    var el = document.getElementById('doseStatusText');
-    if (el) el.textContent = doseStatusText(med, getLastDose());
-  }
-
   // ---------- Event wiring ----------
   document.addEventListener('click', function(e){
-    var chartMetric = e.target.closest('[data-chart-metric]');
-    if (chartMetric){ chartPrefs.metric = chartMetric.dataset.chartMetric; saveChartPrefs(); renderGrowthChart(); return; }
-    var chartSystem = e.target.closest('[data-chart-system]');
-    if (chartSystem){ chartPrefs.system = chartSystem.dataset.chartSystem; saveChartPrefs(); renderGrowthChart(); renderGrowthRow(); return; }
     var groupChip = e.target.closest('[data-group]');
     if (groupChip && editing){
       var group = groupChip.dataset.group, value = groupChip.dataset.value;
@@ -1589,23 +1397,17 @@
     else if (action === 'switch-side') switchSide(btn.dataset.side);
     else if (action === 'stop-feed') stopFeed();
     else if (action === 'open-new') openNew(btn.dataset.type);
-    else if (action === 'open-med-config'){
-      var currentMed = getCurrentMed() || { name:'', intervalHours:6 };
-      editing = { mode:'config', type:'Medicine', name: currentMed.name, intervalHours: currentMed.intervalHours };
-      renderRows();
-    }
-    else if (action === 'save-med-config') saveMedConfig();
     else if (action === 'cancel-edit') cancelEdit();
     else if (action === 'save-entry') saveEntry();
     else if (action === 'delete-entry') deleteEntry();
     else if (action === 'quick-delete'){
       var qkey = btn.dataset.key;
-      if (confirm('Delete this entry?')){
+      if (ask('Delete this entry?')){
         queueOp({ _op: 'delete', _activityKey: qkey });
         removeCacheEntry(qkey);
         growthCacheRemove(qkey);
         if (editing && editing.activityKey === qkey) editing = null;
-        renderRecent(); renderRows(); fetchSummary(); renderGrowthChart();
+        renderRecent(); renderRows(); fetchSummary();
       }
     }
   });
@@ -1633,14 +1435,6 @@
     if (field && editing){
       if (field === 'startMs' || field === 'endMs') {
         editing[field] = fromLocalInputValue(e.target.value);
-      } else if (field === 'amountOz') {
-        editing.amountOz = e.target.value;
-        if (e.target.value !== '') editing.amountMl = Math.round(parseFloat(e.target.value) * 29.5735);
-        if (editing.type === 'Bottlefeed') renderRows();
-      } else if (field === 'amountMl') {
-        editing.amountMl = e.target.value;
-        if (e.target.value !== '') editing.amountOz = (parseFloat(e.target.value) / 29.5735).toFixed(1);
-        if (editing.type === 'Bottlefeed') renderRows();
       } else {
         editing[field] = e.target.value;
         if (field === 'weight' || field === 'height' || field === 'temp') refreshGrowthSave();
@@ -1664,17 +1458,109 @@
     }
   });
 
+  // ---------- 中文界面 ----------
+  // Display only: values saved to the Sheet stay in English.
+  var K_LANG = 'jujube_lang', lang = null;
+  try { lang = localStorage.getItem(K_LANG); } catch(e){}
+  if (!lang) lang = /^zh/i.test(navigator.language) ? 'zh' : 'en';
+
+  var ZH = {
+    'Baby is Figureoutable':'带娃总有办法', '& His Village of Love':'和他的爱心村',
+    'Events':'活动', 'Videos':'视频', 'Wishes':'祝福',
+    'Today':'今天', 'Last 24h':'过去24小时', 'Recent':'最近记录',
+    'Nothing logged yet.':'还没有记录。', 'Nothing logged in this window yet.':'这段时间还没有记录。',
+    'Sleep':'睡觉', 'Breastfeed':'亲喂', 'Bottlefeed':'瓶喂', 'Diaper':'尿布', 'Bath':'洗澡',
+    'Growth':'身高体重', 'Temperature':'体温', 'Growth & temp':'身高体重和体温',
+    'Breast Milk':'母乳', 'Formula':'奶粉', 'Breast milk or Formula':'母乳或奶粉', 'Milk':'奶', 'Milk Type':'奶的种类',
+    'Amount (oz)':'奶量（盎司）', 'Type':'类型', 'Wet':'尿', 'Dirty':'便便', 'Dirty Wet':'尿+便便',
+    'Color':'颜色', 'Yellow':'黄', 'Green':'绿', 'Brown':'棕', 'Black':'黑', 'Red':'红',
+    'Texture':'性状', 'Seedy':'带奶瓣颗粒', 'Mushy':'糊状', 'Runny':'稀', 'Watery':'水样', 'Hard':'干硬',
+    'Size':'量', 'Small':'少', 'Medium':'中', 'Large':'多',
+    'Start':'开始', 'Stop':'停止', 'Wake Up':'醒了', 'log manually':'手动记录', '＋ Log':'＋ 记录',
+    'Log':'记录', 'Save':'保存', 'Cancel':'取消', 'Delete':'删除', 'delete':'删除',
+    'Tap to log':'点击记录', 'Tap to start or adjust start time':'点击开始，可调整开始时间', 'Choose a side':'选择左边或右边',
+    'Left':'左', 'Right':'右', 'left':'左侧', 'right':'右侧', 'Switch to left':'换到左侧', 'Switch to right':'换到右侧',
+    'Last was left':'上次喂的左侧', 'Last was right':'上次喂的右侧',
+    'running':'计时中', 'edit':'编辑', 'save':'待保存', 'manual':'手动', 'Started:':'开始于：',
+    'Sleep in progress (keep timer running)':'还在睡（继续计时）', 'Fell Asleep':'入睡时间', 'Woke Up':'醒来时间', 'Start Timer':'开始计时',
+    'Start Time':'开始时间', 'Began On':'先喂哪边', 'Ended On':'最后喂哪边', 'Left (min)':'左侧（分钟）', 'Right (min)':'右侧（分钟）',
+    'Time':'时间', 'Date':'日期', 'Note':'备注', 'optional':'选填',
+    'Weight':'体重', 'Height':'身高', 'lbs':'磅', 'kg':'公斤', 'in':'英寸', 'cm':'厘米',
+    'e.g. 14.5':'例如 14.5', 'e.g. 24.5':'例如 24.5', 'e.g. 98.6':'例如 98.6',
+    'Weight, height or temperature':'体重、身高或体温', 'Delete this entry?':'删除这条记录？'
+  };
+
+  var MONTH_EN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function dur(x){ return x.replace(/(\d+)h/g,'$1小时').replace(/(\d+)m(?![a-z])/g,'$1分钟').replace(/(\d+)s\b/g,'$1秒').replace(/ /g,''); }
+  var RULES = [
+    [/^just now$/, '刚刚'],
+    [/^((?:\d+[hmd] ?)+) ago$/, function(_, a){ return dur(a).replace(/(\d+)d/,'$1天') + '前'; }],
+    [/^(\d+) days? old$/, '$1天大'],
+    [/^(\d+) mo (\d+)d$/, '$1个月$2天'],
+    [/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d+)$/, function(_, m, d){ return (MONTH_EN.indexOf(m)+1) + '月' + d + '日'; }],
+    [/^Last bath (.+)$/, function(_, a){ return '上次洗澡 ' + tr(a); }],
+    [/^Last weight ([\d.]+) (\S+)$/, function(_, v, u){ return '上次体重 ' + v + ' ' + tr(u); }],
+    [/^Last (just now|.+ ago)$/, function(_, a){ return '上次 ' + tr(a); }],
+    [/^Today (\d+) wet$/, '今天尿 $1 次'],
+    [/^(\d+) wet$/, '尿 $1 次'], [/^(\d+) dirty$/, '便便 $1 次'],
+    [/^None today yet$/, '今天还没有'],
+    [/^wet \+ dirty$/, '尿+便便'], [/^wet$/, '尿'], [/^dirty$/, '便便'],
+    [/^Woke up at (.+?) \((.+)\)$/, function(_, t, a){ return t + ' 醒（睡了' + dur(a) + '）'; }],
+    [/^([LR]) ((?:\d+[hms] ?)+)$/, function(_, side, a){ return (side==='L'?'左 ':'右 ') + dur(a); }],
+    [/^((?:\d+[hms] ?)+) total sleep$/, function(_, a){ return '共睡 ' + dur(a); }],
+    [/^((?:\d+[hms] ?)+) total$/, function(_, a){ return '共 ' + dur(a); }],
+    [/^([\d.]+) oz$/, '$1 盎司'],
+    [/^([\d.]+) (lbs|kg|in|cm)$/, function(_, v, u){ return v + ' ' + ZH[u]; }],
+    [/^(\d+) entr(?:y|ies) waiting to sync…$/, '$1 条记录等待同步…']
+  ];
+  function tr(str){
+    return str.split(' · ').map(function(part){
+      var k = part.trim(); if (!k) return part;
+      if (ZH.hasOwnProperty(k)) return part.replace(k, ZH[k]);
+      for (var i = 0; i < RULES.length; i++)
+        if (RULES[i][0].test(k)) return part.replace(k, k.replace(RULES[i][0], RULES[i][1]));
+      return part;
+    }).join(' · ');
+  }
+  function translate(node){
+    if (node.nodeType === 3){
+      var out = tr(node.nodeValue);
+      if (out !== node.nodeValue) node.nodeValue = out;
+      return;
+    }
+    if (node.nodeType !== 1 || /^(SCRIPT|STYLE|TEXTAREA)$/.test(node.tagName)) return;
+    if (node.placeholder) node.placeholder = tr(node.placeholder);
+    Array.prototype.forEach.call(node.childNodes, translate);
+  }
+  var langBtn = document.getElementById('langBtn');
+  langBtn.textContent = lang === 'zh' ? 'English' : '中文';
+  langBtn.addEventListener('click', function(){
+    try { localStorage.setItem(K_LANG, lang === 'zh' ? 'en' : 'zh'); } catch(e){}
+    location.reload();
+  });
+  function ask(msg){ return confirm(lang === 'zh' ? tr(msg) : msg); }
+  if (lang === 'zh'){
+    document.documentElement.lang = 'zh-CN';
+    translate(document.body);
+    new MutationObserver(function(list){
+      list.forEach(function(m){
+        if (m.type === 'characterData') translate(m.target);
+        else Array.prototype.forEach.call(m.addedNodes, translate);
+      });
+    }).observe(document.body, { childList:true, subtree:true, characterData:true });
+  }
+
   // ---------- Init ----------
   document.getElementById('age').textContent = computeAge(CONFIG.BIRTH_DATE);
   renderRecent();
   renderRows();
-  renderGrowthChart();
+ 
   fetchRecent();
   fetchSummary();
   fetchDerived();
   updateSyncNote();
   flushPending();
-  setInterval(function(){ tickSleep(); tickFeed(); tickMed(); tickHints(); }, 1000);
+  setInterval(function(){ tickSleep(); tickFeed(); tickHints(); }, 1000);
 
 })();
 </script>
