@@ -14,7 +14,6 @@ Originally created to replace Nara Baby, all data writes directly to Google Shee
 When multiple caregivers or nannies take over shifts throughout the day and night, clear continuity is everything. This tool gives incoming caregivers an immediate, clear snapshot of:
 * When he last slept, fed, or had a diaper change.
 * Which side was used last for breastfeeds.
-* Medication countdowns and dosage intervals.
 * Today vs. Last 24-hour summary totals.
 
 ---
@@ -32,10 +31,11 @@ When multiple caregivers or nannies take over shifts throughout the day and nigh
   * Timers run unobtrusively in the background—every other row stays interactive while a timer is running.
   * Stopping a timer opens a review screen to add optional notes before saving (nothing saves silently).
   * Double-tap any entry in the **Recent** list to inspect or edit details; single-tap delete link for quick fixes.
-* **Diaper, Bath & Medication Tracking:**
+* **Diaper & Bath Tracking:**
   * Fast diaper logging with support for Type (*Wet / Dirty / Dirty Wet*), Color, Texture, and Size.
-  * One-tap timestamped Bath logging.
-  * **Medicine Tracker:** Set a medication name and interval hours once. Log doses in one tap—the home screen displays exact time elapsed since the last dose and a live countdown to the next due dose.
+  * Bath logging by date.
+* **中文 / English:**
+  * Switch the interface language from the top bar. Sheet data stays in English.
 * **Summaries & Offline Resilience:**
   * Interactive **Today** and **Last 24h** rollups showing total sleep duration, feed times per side, and diaper counts.
   * **Offline-Safe:** Queues log entries locally if offline and syncs automatically when connection restores.
